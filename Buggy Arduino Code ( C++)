@@ -1,0 +1,51 @@
+#include <SoftwareSerial.h>
+SoftwareSerial bt(3, 2);  // RX, TX
+
+const int PWMA = 9,  AIN1 = 8, AIN2 = 7;
+const int PWMB = 10, BIN1 = 5, BIN2 = 4;
+const int STBY = 6;
+
+int speedVal = 250;   // current speed (0-255)
+char lastCmd = 'S';   // last drive command
+
+void setup() {
+  int pins[] = {PWMA, AIN1, AIN2, PWMB, BIN1, BIN2, STBY};
+  for (int p : pins) pinMode(p, OUTPUT);
+  digitalWrite(STBY, HIGH);
+  bt.begin(9600);
+}
+
+void motorA(int speed) {
+  digitalWrite(AIN1, speed > 0);
+  digitalWrite(AIN2, speed < 0);
+  analogWrite(PWMA, abs(speed));
+}
+
+void motorB(int speed) {
+  digitalWrite(BIN1, speed > 0);
+  digitalWrite(BIN2, speed < 0);
+  analogWrite(PWMB, abs(speed));
+}
+
+void drive(char c) {
+  switch (c) {
+    case 'F': motorA(speedVal);  motorB(speedVal);  break;
+    case 'B': motorA(-speedVal); motorB(-speedVal); break;
+    case 'L': motorA(-speedVal); motorB(speedVal);  break;
+    case 'R': motorA(speedVal);  motorB(-speedVal); break;
+    case 'S': motorA(0);         motorB(0);         break;
+  }
+}
+
+void loop() {
+  if (bt.available()) {
+    char c = toupper(bt.read());
+    if (c >= '0' && c <= '9') {
+      speedVal = (c - '0') * 28;   // 0 = stopped, 9 = about full speed
+      drive(lastCmd);              // apply the new speed right away
+    } else if (c == 'F' || c == 'B' || c == 'L' || c == 'R' || c == 'S') {
+      lastCmd = c;
+      drive(c);
+    }
+  }
+}
